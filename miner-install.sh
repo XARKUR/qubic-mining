@@ -990,16 +990,13 @@ set_threads() {
 }
 
 qli_latest_url() {
-  local script package
-  script="$(curl -fsSL --connect-timeout 8 --max-time 20 --max-filesize 1048576 \
-    https://dl.qubic.li/cloud-init/qli-Service-install-auto.sh 2>/dev/null || true)"
-  package="$(printf '%s\n' "$script" | sed -n 's/^package=\(qli-Client-[^[:space:]]*Linux-x64\.tar\.gz\)$/\1/p' | head -n1)"
-  if [[ -n "$package" ]]; then
-    printf 'https://dl.qubic.li/downloads/%s\n' "$package"
-    return 0
-  fi
-  printf 'https://dl.qubic.li/downloads/qli-Client-3.8.10-Linux-x64.tar.gz\n'
-  return 1
+  local releases='https://github.com/qubic-li/client/releases' location version
+  location="$(curl -fsSLI --proto '=https' --proto-redir '=https' \
+    --retry 1 --retry-delay 1 --connect-timeout 8 --max-time 20 -o /dev/null -w '%{url_effective}' \
+    "$releases/latest")" || return 1
+  [[ "$location" =~ ^"$releases/tag/v"([0-9]+(\.[0-9]+)+)$ ]] || return 1
+  version="${BASH_REMATCH[1]}"
+  printf '%s/download/v%s/qli-Client-%s-Linux-x64.tar.gz\n' "$releases" "$version" "$version"
 }
 
 set_download_trust() {
@@ -2013,14 +2010,15 @@ prepare_qli() {
   # Resolve release metadata only after all local inputs have passed validation.
   local qli_url qli_digest
   if ! qli_url="$(qli_latest_url)"; then
-    warn "$(msg 'QLI 版本检查失败，将使用内置且已固定 SHA-256 的 3.8.10 下载地址。' 'QLI version check failed; using the built-in 3.8.10 URL with a pinned SHA-256.')"
-    add_action "QLI 版本检查失败，降级到已固定 hash 的 3.8.10" "QLI version check failed; fall back to hash-pinned 3.8.10"
+    err "$(msg '无法从官方 GitHub Releases 确认最新 QLI 版本，请稍后重试。' 'Could not resolve the latest QLI release on GitHub. Please retry.')"
+    exit 1
+  fi
+  if ! qli_digest="$(github_release_asset_sha256 "$qli_url")"; then
+    err "$(msg '无法读取该 QLI Linux x64 压缩包的官方 SHA-256，请稍后重试。' 'Could not read the official SHA-256 for the QLI Linux x64 archive. Please retry.')"
+    exit 1
   fi
   DOWNLOAD_URLS=("$qli_url")
-  qli_digest="$(expected_archive_sha256 "$qli_url" || true)"
-  if [[ -n "$qli_digest" ]]; then
-    set_download_trust "$qli_url" "$qli_digest" "installer pinned SHA-256"
-  fi
+  set_download_trust "$qli_url" "$qli_digest" "GitHub release digest"
 
   START_ARGS=("$MINER_BINARY_PATH")
   set_command_displays
@@ -2567,6 +2565,10 @@ print_summary() {
 validate_download_url() {
   local url="$1"
   reject_control_chars "download URL" "$url"
+  if [[ "$url" =~ ^https://github\.com/qubic-li/client/releases/download/v([0-9]+(\.[0-9]+)+)/([^/]+)$ \
+    && "${BASH_REMATCH[3]}" == "qli-Client-${BASH_REMATCH[1]}-Linux-x64.tar.gz" ]]; then
+    return 0
+  fi
   case "$url" in
     https://dl.qubic.li/downloads/qli-Client-*-Linux-x64.tar.gz|\
     https://dl.minerlab.io/miners/QLAB.Z.tar.gz|\
@@ -2580,7 +2582,7 @@ validate_download_url() {
 
 publisher_reference() {
   case "$1" in
-    https://dl.qubic.li/downloads/*)
+    https://dl.qubic.li/downloads/*|https://github.com/qubic-li/client/releases/download/*)
       printf '%s\n' 'https://github.com/qubic-li/client'
       ;;
     https://dl.minerlab.io/miners/*)

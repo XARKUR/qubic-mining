@@ -7,8 +7,32 @@ if [[ -n "${CURL_FIXTURE_LOG:-}" ]]; then
   printf '%s\n' "$url" >> "$CURL_FIXTURE_LOG"
 fi
 case "$url" in
-  https://dl.qubic.li/cloud-init/qli-Service-install-auto.sh)
-    printf '%s\n' 'package=qli-Client-3.8.10-Linux-x64.tar.gz'
+  https://github.com/qubic-li/client/releases/latest)
+    [[ "${QLI_FIXTURE_OFFLINE:-0}" != 1 ]] || exit 22
+    printf '%s\n' "${QLI_FIXTURE_REDIRECT:-https://github.com/qubic-li/client/releases/tag/${QLI_FIXTURE_TAG:-v3.14.1.0}}"
+    ;;
+  https://api.github.com/repos/qubic-li/client/releases/tags/*)
+    tag="${QLI_FIXTURE_TAG:-v3.14.1.0}"
+    [[ "${url##*/}" == "$tag" ]] || exit 22
+    base="https://github.com/qubic-li/client/releases/download/$tag/qli-Client-${tag#v}"
+    cat <<EOF
+{
+  "assets": [
+    {
+      "digest": "sha256:cb76a9212216faf1c337616dd29d622edf1ca2366a483ef45ae82e6be122067f",
+      "browser_download_url": "$base-Linux-arm64.tar.gz"
+    },
+    {
+      "digest": "sha256:d48ea353eda793b01741755e00ecd8384274dcda1713d6c92ab2c0b4db686adb",
+      "browser_download_url": "$base-Linux-x64.tar.gz.sha256"
+    },
+    {
+      "digest": "${QLI_FIXTURE_ARCHIVE_DIGEST:-sha256:37b68d5e3bdbba4a44bf4906d159bd87d33e23af1702a8b516255d191494dcef}",
+      "browser_download_url": "$base-Linux-x64.tar.gz"
+    }
+  ]
+}
+EOF
     ;;
   https://dl.minerlab.io/miners/QLAB.Z.hash)
     if [[ "${MINERLAB_HASH_FIXTURE_INVALID:-0}" == "1" ]]; then

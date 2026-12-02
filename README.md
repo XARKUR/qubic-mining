@@ -57,6 +57,8 @@ For multiple devices, omit `alias` from an example and add `--alias-ip` to use t
 | JetSki | 60-letter Qubic wallet | `qubjetski-Client` | PPLNS or Solo |
 | Minerlab | Minerlab username | `qlab-miner` (QLAB.Z) | CPU, GPU, or both |
 
+A fresh QLI install downloads the Linux x64 archive from the [latest official release](https://github.com/qubic-li/client/releases/latest) and verifies its SHA-256. To update an existing verified client with `--yes`, add `--force-download` to your installation command.
+
 Both JetSki modes now use the versionless `qubjetski-latest.tar.gz` from the [official release](https://github.com/jtskxx/JETSKI-QUBIC-POOL/releases/latest). The installer extracts only `qubjetski-Client`, configures PPLNS with `-pplns`, and configures Solo without it. Existing JetSki clients installed from differently named archives are migrated on the next install.
 
 `8` is the CPU thread count; `0` selects automatic threads. A QLI access token passed in a non-interactive command may be visible in shell history or the process list; protect your real token.

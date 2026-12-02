@@ -317,9 +317,28 @@ EOF
     fail "--alias-ip should fail clearly without a usable IPv4 (exit $alias_failure_status)"
   fi
 
-  expect_output "QLI 3.8.10 uses the audited pinned SHA-256" \
-    '^Expected SHA-256: 08385d75f1ab4861edaf8462c3c7aa4a6343c1d068a9bf6ea94c2096eae62113$' \
+  expect_output "QLI selects the Linux x64 archive from the current release" \
+    '^Download https://github\.com/qubic-li/client/releases/download/v3\.14\.1\.0/qli-Client-3\.14\.1\.0-Linux-x64\.tar\.gz -> ' \
     "$SCRIPT" qli 0 "$ADDRESS" audit --no-cpu --gpu --yes --dry-run --lang=en
+
+  expect_output "QLI selects the archive digest among platform packages and checksum sidecars" \
+    '^Expected SHA-256: 37b68d5e3bdbba4a44bf4906d159bd87d33e23af1702a8b516255d191494dcef$' \
+    "$SCRIPT" qli 0 "$ADDRESS" audit --no-cpu --gpu --yes --dry-run --lang=en
+
+  expect_output "QLI follows a subsequent release with a three-part version" \
+    '^Download https://github\.com/qubic-li/client/releases/download/v4\.0\.2/qli-Client-4\.0\.2-Linux-x64\.tar\.gz -> ' \
+    env QLI_FIXTURE_TAG=v4.0.2 "$SCRIPT" qli 0 "$ADDRESS" audit --yes --dry-run --lang=en
+
+  expect_status "QLI stops when latest release lookup is unavailable" 1 \
+    env QLI_FIXTURE_OFFLINE=1 "$SCRIPT" qli 0 "$ADDRESS" audit --yes --dry-run --lang=en
+  expect_status "QLI rejects a tag redirect to another repository" 1 \
+    env QLI_FIXTURE_REDIRECT=https://github.com/other/client/releases/tag/v3.14.1.0 \
+      "$SCRIPT" qli 0 "$ADDRESS" audit --yes --dry-run --lang=en
+  expect_status "QLI rejects a malformed release tag" 1 \
+    env QLI_FIXTURE_TAG=v3.14.1.0-rc1 "$SCRIPT" qli 0 "$ADDRESS" audit --yes --dry-run --lang=en
+  expect_status "QLI stops when only neighboring assets have valid digests" 1 \
+    env QLI_FIXTURE_TAG=v4.0.2 QLI_FIXTURE_ARCHIVE_DIGEST=unavailable \
+      "$SCRIPT" qli 0 "$ADDRESS" audit --yes --dry-run --lang=en
 
   expect_output "dry-run result clearly distinguishes metadata reads from installation" \
     '^Status: dry-run only; nothing was installed or started$' \

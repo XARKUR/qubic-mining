@@ -13,8 +13,8 @@ SKIPPED=0
 SANDBOXES=()
 PIDS=()
 LAST_SANDBOX=""
-QLI_URL="https://dl.qubic.li/downloads/qli-Client-3.8.10-Linux-x64.tar.gz"
-QLI_ARCHIVE_SHA="08385d75f1ab4861edaf8462c3c7aa4a6343c1d068a9bf6ea94c2096eae62113"
+QLI_URL="https://github.com/qubic-li/client/releases/download/v3.14.1.0/qli-Client-3.14.1.0-Linux-x64.tar.gz"
+QLI_ARCHIVE_SHA="37b68d5e3bdbba4a44bf4906d159bd87d33e23af1702a8b516255d191494dcef"
 JETSKI_URL="https://github.com/jtskxx/JETSKI-QUBIC-POOL/releases/download/latest/qubjetski-latest.tar.gz"
 JETSKI_ARCHIVE_SHA="650588e0f852cd88bb17c896ae175dffe9418507f7e0839bea9879a8b067b593"
 
@@ -298,6 +298,46 @@ test_dry_run_has_no_side_effects() {
     return
   fi
   pass "dry-run creates no runtime files or directories"
+}
+
+test_qli_update_from_legacy_release() {
+  local sandbox install_dir library archive digest manifest preview
+  local legacy_url="https://dl.qubic.li/downloads/qli-Client-3.8.10-Linux-x64.tar.gz"
+  new_sandbox
+  sandbox="$LAST_SANDBOX"
+  install_dir="$sandbox/miners/qli"
+  manifest="$install_dir/.miner-install.version"
+  mkdir -p "$install_dir" "$sandbox/payload"
+  cp /bin/true "$install_dir/qli-Client"
+  write_manifest "$install_dir" qli-Client "$legacy_url" \
+    "08385d75f1ab4861edaf8462c3c7aa4a6343c1d068a9bf6ea94c2096eae62113"
+
+  if ! preview="$("$sandbox/miner-install.sh" qli 1 "$ADDRESS" update --yes --dry-run --lang=en 2>&1)" \
+    || [[ "$preview" != *"--yes keeps the currently verified version by default; add --force-download"* ]]; then
+    fail "existing verified QLI install reports the --force-download upgrade option"
+    return
+  fi
+
+  cp /bin/false "$sandbox/payload/qli-Client"
+  archive="$sandbox/current.tar.gz"
+  tar -czf "$archive" -C "$sandbox/payload" ./qli-Client
+  digest="$(sha256sum "$archive" | awk '{print $1}')"
+  library="$sandbox/library.sh"
+  sed '/^main "\$@"$/d' "$sandbox/miner-install.sh" > "$library"
+  if ! QLI_FIXTURE_ARCHIVE_DIGEST="sha256:$digest" bash -c '
+    source "$1"
+    expected_url="$2"
+    fixture_archive="$3"
+    download_with_retries() { [[ "$1" == "$expected_url" ]] && cp "$fixture_archive" "$2"; }
+    main qli 1 "$4" update --yes --force-download --no-start --lang=en
+  ' _ "$library" "$QLI_URL" "$archive" "$ADDRESS" >/dev/null 2>&1 \
+    || ! grep -Fxq "url=$QLI_URL" "$manifest" \
+    || ! grep -Fxq "archive_sha256=$digest" "$manifest" \
+    || ! cmp -s "$install_dir/qli-Client" "$sandbox/payload/qli-Client"; then
+    fail "QLI forced upgrade installs the verified latest archive over the legacy package"
+    return
+  fi
+  pass "QLI upgrades the verified 3.8.10 install to the resolved GitHub release on request"
 }
 
 test_qli_config_json_and_permissions() {
@@ -1078,6 +1118,7 @@ main() {
   test_qli_stop_timeout_is_bounded
   test_start_failure_status
   test_dry_run_has_no_side_effects
+  test_qli_update_from_legacy_release
   test_qli_config_json_and_permissions
   test_runtime_symlinks_are_rejected
   test_install_lock_symlink_is_rejected

@@ -57,6 +57,8 @@ mkdir -p "$HOME/qubic-miner" && cd "$HOME/qubic-miner" && \
 | JetSki | 60 位 Qubic 钱包地址 | `qubjetski-Client` | PPLNS 或 Solo |
 | Minerlab | Minerlab 用户名 | `qlab-miner`（QLAB.Z） | CPU、GPU 或同时使用 |
 
+QLI 首次安装会从[官方最新发布](https://github.com/qubic-li/client/releases/latest)下载 Linux x64 压缩包并校验 SHA-256。已有通过校验的旧版本时，非交互升级请在原安装命令中加上 `--force-download`。
+
 JetSki 两种模式现在都使用[官方发布页](https://github.com/jtskxx/JETSKI-QUBIC-POOL/releases/latest)中不带版本号的 `qubjetski-latest.tar.gz`。脚本只提取 `qubjetski-Client`，通过 `-pplns` 配置 PPLNS，省略它则配置 Solo。已有不同文件名的 JetSki 客户端会在下一次安装时迁移。
 
 `8` 是 CPU 线程数；`0` 表示自动。QLI 的 access token 若放在非交互命令中，可能出现在 shell 历史或进程列表；使用真实 token 时请注意保护。
